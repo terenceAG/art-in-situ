@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 
 import { cn, parseDimensionsString, type DimensionsCm } from "@/lib/utils";
+import { CHAIRS, NO_CHAIR_ID } from "@/lib/in-situ-chairs";
 
 import { Mail, Eye, Settings, Ban, Pen } from "lucide-react";
 
@@ -82,9 +83,8 @@ const FRAME_OPTIONS: {
 const FRAME_PREVIEW_BOX_SIZE = 80;
 
 const CHAIR_OPTIONS: { id: string; label: string; src?: string }[] = [
-  { id: "chair2", label: "Chair 2", src: "/assets/images/chair2.png" },
-  { id: "chair1", label: "Chair 1", src: "/assets/images/chair1.png" },
-  { id: "none", label: "No chair" },
+  ...CHAIRS.map(({ id, label, src }) => ({ id, label, src })),
+  { id: NO_CHAIR_ID, label: "No chair" },
 ];
 
 const ARTWORK_DETAILS = {
@@ -93,7 +93,7 @@ const ARTWORK_DETAILS = {
   artist: "Jane Smith",
   year: "2023",
   medium: "Oil on canvas",
-  dimensions: "96 × 80 cm",
+  dimensions: "80 × 96 cm",
   imageUrl: "/assets/images/testArtwork.webp",
   description:
     "A large-scale meditation on light and form in the high desert. The work was made in situ over three seasons, responding directly to the shifting conditions of the site.",
@@ -113,9 +113,7 @@ const ArtworkDetail5 = ({ className }: ArtworkDetail5Props) => {
   const [selectedFloorPresetId, setSelectedFloorPresetId] = useState<string>(
     FLOOR_COLOR_PRESETS[0].id,
   );
-  const [selectedChairId, setSelectedChairId] = useState<string>(
-    CHAIR_OPTIONS[0].id,
-  );
+  const [selectedChairId, setSelectedChairId] = useState<string>(CHAIR_OPTIONS[0].id);
   const [customWallColor, setCustomWallColor] = useState<string>(
     WALL_COLOR_PRESETS[0].top,
   );
@@ -165,11 +163,6 @@ const ArtworkDetail5 = ({ className }: ArtworkDetail5Props) => {
     };
     queueMicrotask(() => setFramePreviewUrls(urls));
   }, []);
-
-  const showChair = selectedChairId !== "none";
-  const inSituChairSrc = showChair
-    ? CHAIR_OPTIONS.find((c) => c.id === selectedChairId)?.src ?? CHAIR_OPTIONS[0].src
-    : undefined;
 
   return (
     <>
@@ -467,8 +460,7 @@ const ArtworkDetail5 = ({ className }: ArtworkDetail5Props) => {
         wallColors={inSituWallColors}
         floorColors={inSituFloorColors}
         floorTexture={selectedFloorTextureId}
-        showChair={showChair}
-        chairImageSrc={inSituChairSrc}
+        chairId={selectedChairId}
         frameStyle={selectedFrameId}
         artworkTitle={ARTWORK_DETAILS.title}
       />

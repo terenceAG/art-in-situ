@@ -11,6 +11,7 @@ import {
   type FloorTextureId,
   type FrameStyleId,
 } from "./in-situ-canvas";
+import { DEFAULT_CHAIR_ID } from "@/lib/in-situ-chairs";
 import type { DimensionsCm } from "@/lib/utils";
 
 // Props for the in situ modal
@@ -22,8 +23,7 @@ interface InSituModalProps {
   wallColors?: WallColors | null;
   floorColors?: FloorColors | null;
   floorTexture?: FloorTextureId;
-  showChair?: boolean;
-  chairImageSrc?: string | null;
+  chairId?: string | null;
   frameStyle?: FrameStyleId;
   frameWidthCm?: number;
   artworkTitle?: string;
@@ -38,8 +38,7 @@ export function InSituModal({
   wallColors = null,
   floorColors = null,
   floorTexture = "none",
-  showChair = true,
-  chairImageSrc = null,
+  chairId = DEFAULT_CHAIR_ID,
   frameStyle = "none",
   frameWidthCm = 2,
   artworkTitle,
@@ -95,8 +94,7 @@ export function InSituModal({
               wallColors={wallColors}
               floorColors={floorColors}
               floorTexture={floorTexture}
-              showChair={showChair}
-              chairImageSrc={chairImageSrc ?? undefined}
+              chairId={chairId}
               frameStyle={frameStyle}
               frameWidthCm={frameWidthCm}
             />
