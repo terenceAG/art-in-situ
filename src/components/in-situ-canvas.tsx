@@ -5,14 +5,12 @@ import {
   FLOOR_COLORS,
   FRAME_WIDTH_DEFAULT_CM,
   DEFAULT_ARTWORK_SRC,
-  DEFAULT_CHAIR_SRC,
   type WallColors,
   type FloorColors,
   type FloorTextureId,
   type FrameStyleId,
-  type ArtworkAnchors,
-  type ChairAnchors,
 } from "@/lib/in-situ-constants";
+import { DEFAULT_CHAIR_ID } from "@/lib/in-situ-chairs";
 import type { DimensionsCm } from "@/lib/utils";
 import { makeFramePreviewLShape } from "@/lib/in-situ-patterns";
 import {
@@ -31,31 +29,26 @@ export { makeFramePreviewLShape };
 export interface InSituCanvasProps {
   showDebug?: boolean;
   artworkImageSrc?: string;
-  showChair?: boolean;
-  chairImageSrc?: string;
   dimensionsCm?: DimensionsCm | null;
   wallColors?: WallColors | null;
   floorColors?: FloorColors | null;
   floorTexture?: FloorTextureId;
   frameStyle?: FrameStyleId;
   frameWidthCm?: number;
-  artworkAnchors?: Partial<ArtworkAnchors>;
-  chairAnchors?: Partial<ChairAnchors>;
+  /** Registry id, or "none" to hide the chair. */
+  chairId?: string | null;
 }
 
 export function InSituCanvas({
   showDebug = false,
   artworkImageSrc = DEFAULT_ARTWORK_SRC,
-  showChair = true,
-  chairImageSrc = DEFAULT_CHAIR_SRC,
   dimensionsCm = null,
   wallColors = null,
   floorColors = null,
   floorTexture = "none",
   frameStyle = "none",
   frameWidthCm = FRAME_WIDTH_DEFAULT_CM,
-  artworkAnchors,
-  chairAnchors,
+  chairId = DEFAULT_CHAIR_ID,
 }: InSituCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const noiseRef = useRef<HTMLCanvasElement | null>(null);
@@ -78,20 +71,18 @@ export function InSituCanvas({
     floorPatternCanvas,
     framePatternCanvas,
     showDebug,
-    showChair,
     dimensionsCm,
     wallColors,
     floorColors,
     floorTexture,
     frameStyle,
     frameWidthCm,
-    artworkAnchors,
-    chairAnchors,
+    chairId,
   });
 
   useArtworkImage(artworkImageSrc, artImageRef, render);
-  useChairImage(showChair, chairImageSrc, chairImageRef, render);
-  useResizeRender(render);
+  useChairImage(chairId, chairImageRef, render);
+  useResizeRender(canvasRef, render);
 
   return (
     <canvas
