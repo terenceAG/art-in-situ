@@ -7,9 +7,12 @@ import {
   CM_TO_WORLD,
   DEFAULT_DIMENSIONS_CM,
   MIN_ART_FLOOR_GAP_CM,
+  SCENE_COMFORT_WIDTH_PX,
+  SCENE_EDGE_GUTTER_PX,
   SCENE_FLOOR_VISIBLE_CM,
   SCENE_HEADROOM_CM,
   SCENE_SIDE_MARGIN_CM,
+  SCENE_TIGHT_WIDTH_PX,
   SEAM_Y,
   WORLD,
   type ArtworkAnchors,
@@ -41,7 +44,7 @@ export interface SceneLayout {
   worldOffY: number;
   /** World area currently on screen, with a 1-unit bleed so fills cover the edges. */
   visibleRect: WorldRect;
-  /** Art, frame, chair, headroom, side margins, and the minimum visible floor. */
+  /** Art, frame, chair, headroom, the active side margin, and the minimum visible floor. */
   contentRect: WorldRect;
 }
 
@@ -51,6 +54,13 @@ export function cmToWorld(cm: number): number {
 
 export function worldToCm(world: number): number {
   return world / CM_TO_WORLD;
+}
+
+/** 0 on narrow screens, 1 once the viewport is wide enough for the full side margin. */
+export function sideMarginBlend(viewW: number): number {
+  if (viewW <= SCENE_TIGHT_WIDTH_PX) return 0;
+  if (viewW >= SCENE_COMFORT_WIDTH_PX) return 1;
+  return (viewW - SCENE_TIGHT_WIDTH_PX) / (SCENE_COMFORT_WIDTH_PX - SCENE_TIGHT_WIDTH_PX);
 }
 
 export function dimensionsCmToWorldSize(d: DimensionsCm): { w: number; h: number } {
@@ -118,16 +128,25 @@ export function computeSceneLayout(input: SceneLayoutInput): SceneLayout {
     lowestY = SEAM_Y + floorOffset;
   }
 
-  const contentLeft = frameLeft - cmToWorld(SCENE_SIDE_MARGIN_CM);
-  const contentRight = groupRight + cmToWorld(SCENE_SIDE_MARGIN_CM);
   const contentTop = frameTop - cmToWorld(SCENE_HEADROOM_CM);
   const contentBottom = Math.max(lowestY, SEAM_Y + cmToWorld(SCENE_FLOOR_VISIBLE_CM));
-  const boxW = contentRight - contentLeft;
   const boxH = contentBottom - contentTop;
-  const zoom = Math.min(viewW / boxW, viewH / boxH);
-  const contentCx = (contentLeft + contentRight) / 2;
+  // Keep the painting on the screen centre. The chair sits to the right, so the
+  // zoom uses the wider of the two sides and the other side keeps matching room.
+  // Narrow viewports drop the centimetre side margin and pull that wider side
+  // up to a small screen-edge gutter, so the chair sits near the right edge.
+  const blend = sideMarginBlend(viewW);
+  const sideMarginWorld = cmToWorld(SCENE_SIDE_MARGIN_CM) * blend;
+  const halfW =
+    Math.max(artCx - frameLeft, groupRight - artCx) + sideMarginWorld;
+  const gutterPx = Math.min(SCENE_EDGE_GUTTER_PX * (1 - blend), Math.max(0, viewW / 2 - 1));
+  const zoomH = halfW > 0 ? (viewW / 2 - gutterPx) / halfW : 1;
+  const zoom = Math.min(zoomH, viewH / boxH);
+  const contentLeft = artCx - halfW;
+  const contentRight = artCx + halfW;
+  const boxW = contentRight - contentLeft;
   const contentCy = (contentTop + contentBottom) / 2;
-  const worldOffX = viewW / 2 - contentCx * zoom;
+  const worldOffX = viewW / 2 - artCx * zoom;
   const worldOffY = viewH / 2 - contentCy * zoom;
 
   const bleed = 1;

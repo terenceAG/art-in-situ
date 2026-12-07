@@ -42,9 +42,18 @@ export const MIN_ART_FLOOR_GAP_CM = 30;
 /** Clear space between the outer frame edge and the chair. */
 export const CHAIR_GAP_FROM_ART_CM = 25;
 /** How far the chair feet sit in front of the wall, on the floor plane. */
-export const CHAIR_FLOOR_OFFSET_CM = 10;
-/** Empty wall to the left of the frame and to the right of the chair. */
+export const CHAIR_FLOOR_OFFSET_CM = 12;
+/** Empty wall beside the frame and chair on wide screens. */
 export const SCENE_SIDE_MARGIN_CM = 48;
+/**
+ * On narrow screens the outer chair (or frame) sits this far from the viewport
+ * edge, instead of keeping the full centimetre margin.
+ */
+export const SCENE_EDGE_GUTTER_PX = 16;
+/** Viewports this wide or narrower use only the screen-edge gutter. */
+export const SCENE_TIGHT_WIDTH_PX = 640;
+/** Viewports this wide or wider keep the full centimetre side margin. */
+export const SCENE_COMFORT_WIDTH_PX = 1200;
 /** Wall visible above the top of the frame. */
 export const SCENE_HEADROOM_CM = 40;
 /** Floor visible below the wall line. */
@@ -52,6 +61,10 @@ export const SCENE_FLOOR_VISIBLE_CM = 50;
 
 export const FRAME_WIDTH_DEFAULT_CM = 2;
 export const MAX_DEVICE_PIXEL_RATIO = 2;
+
+/** In situ is withheld when the artwork is taller or wider than this. 8 m. */
+export const MAX_ART_HEIGHT_CM = 800;
+export const MAX_ART_WIDTH_CM = 800;
 
 export const DEFAULT_DIMENSIONS_CM = {
   widthCm: REF_ART_CM.w,

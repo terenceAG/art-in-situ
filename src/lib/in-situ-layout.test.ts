@@ -4,7 +4,9 @@ import {
   ART_CENTER_HEIGHT_CM,
   CHAIR_GAP_FROM_ART_CM,
   MIN_ART_FLOOR_GAP_CM,
+  SCENE_EDGE_GUTTER_PX,
   SCENE_FLOOR_VISIBLE_CM,
+  SCENE_SIDE_MARGIN_CM,
 } from "./in-situ-constants";
 import { cmToWorld, computeSceneLayout, worldToCm, type SceneLayout } from "./in-situ-layout";
 import type { DimensionsCm } from "./utils";
@@ -29,6 +31,7 @@ const PRESETS: DimensionsCm[] = [
   { widthCm: 96, heightCm: 80 },
   { widthCm: 100, heightCm: 80 },
   { widthCm: 120, heightCm: 100 },
+  { widthCm: 80, heightCm: 120 },
   { widthCm: 150, heightCm: 120 },
   { widthCm: 263, heightCm: 325 },
   { widthCm: 300, heightCm: 400 },
@@ -113,12 +116,45 @@ describe("computeSceneLayout", () => {
           expect(worldToCm(chairBox.left - frame.right)).toBeCloseTo(CHAIR_GAP_FROM_ART_CM, 5);
 
           expectContentFits(layout, viewW, viewH);
+          expect(screenPoint(layout, layout.art.cx, layout.seamY).x).toBeCloseTo(viewW / 2, 3);
           expect(layout.zoom).toBeGreaterThan(0);
           expect(Number.isFinite(layout.zoom)).toBe(true);
         }
       }
     },
   );
+
+  it("pulls the chair up to the right edge on a narrow screen", () => {
+    const viewW = 390;
+    const viewH = 844;
+    const layout = computeSceneLayout({
+      viewW,
+      viewH,
+      dimensionsCm: { widthCm: 96, heightCm: 80 },
+      frameWidthCm: 2,
+      chair: CHAIRS[0],
+    });
+    const chairRight = layout.chair!.cx + layout.chair!.w / 2;
+    const screenRight = screenPoint(layout, chairRight, layout.seamY).x;
+    expect(screenPoint(layout, layout.art.cx, layout.seamY).x).toBeCloseTo(viewW / 2, 3);
+    expect(viewW - screenRight).toBeCloseTo(SCENE_EDGE_GUTTER_PX, 1);
+    expect(screenRight).toBeLessThanOrEqual(viewW);
+    expectContentFits(layout, viewW, viewH);
+  });
+
+  it("keeps the wide-screen side margin", () => {
+    const layout = computeSceneLayout({
+      viewW: 1440,
+      viewH: 900,
+      dimensionsCm: { widthCm: 96, heightCm: 80 },
+      frameWidthCm: 2,
+      chair: CHAIRS[0],
+    });
+    const chairRight = layout.chair!.cx + layout.chair!.w / 2;
+    const contentRight = layout.contentRect.x + layout.contentRect.w;
+    expect(worldToCm(contentRight - chairRight)).toBeCloseTo(SCENE_SIDE_MARGIN_CM, 5);
+    expectContentFits(layout, 1440, 900);
+  });
 
   it("still fits the painting and the floor when the chair is hidden", () => {
     const layout = computeSceneLayout({
@@ -130,6 +166,7 @@ describe("computeSceneLayout", () => {
     });
     expect(layout.chair).toBeNull();
     expectContentFits(layout, 390, 844);
+    expect(screenPoint(layout, layout.art.cx, layout.seamY).x).toBeCloseTo(195, 3);
     expect(worldToCm(layout.art.bottomGap) + 40).toBeCloseTo(ART_CENTER_HEIGHT_CM, 5);
   });
 
