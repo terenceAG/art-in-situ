@@ -16,7 +16,7 @@ export interface ChairSpec {
 
 export const CHAIR_HEIGHT_CM = 90;
 export const NO_CHAIR_ID = "none";
-export const DEFAULT_CHAIR_ID = "chair2";
+export const DEFAULT_CHAIR_ID = "chair1";
 
 /**
  * Crops are the opaque bounding boxes of the 1024×1024 PNGs
@@ -24,18 +24,18 @@ export const DEFAULT_CHAIR_ID = "chair2";
  */
 export const CHAIRS: readonly ChairSpec[] = [
   {
-    id: "chair2",
-    label: "Chair 2",
-    src: "/assets/images/chair2.png",
-    heightCm: CHAIR_HEIGHT_CM,
-    crop: { x: 244, y: 323, w: 483, h: 562 },
-  },
-  {
     id: "chair1",
     label: "Chair 1",
     src: "/assets/images/chair1.png",
     heightCm: CHAIR_HEIGHT_CM,
-    crop: { x: 235, y: 341, w: 524, h: 528 },
+    crop: { x: 244, y: 333, w: 483, h: 562 },
+  },
+  {
+    id: "chair2",
+    label: "Chair 2",
+    src: "/assets/images/chair2.png",
+    heightCm: CHAIR_HEIGHT_CM,
+    crop: { x: 224, y: 324, w: 552, h: 583 },
   },
 ];
 

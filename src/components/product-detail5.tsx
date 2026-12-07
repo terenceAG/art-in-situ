@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import Image from "next/image";
 
 import { cn, parseDimensionsString, type DimensionsCm } from "@/lib/utils";
-import { CHAIRS, NO_CHAIR_ID } from "@/lib/in-situ-chairs";
+import { CHAIRS, NO_CHAIR_ID, type ChairCrop } from "@/lib/in-situ-chairs";
 
 import { Mail, Eye, Settings, Ban, Pen } from "lucide-react";
 
@@ -17,14 +17,22 @@ import {
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 import { InSituModal } from "@/components/in-situ-modal";
+import { InSituUnavailableNotice } from "@/components/in-situ-unavailable";
 import { makeFramePreviewLShape } from "@/components/in-situ-canvas";
+import { isInSituAvailable } from "@/lib/in-situ-availability";
 
-// Height × width (cm), art industry convention
-const ARTWORK_SIZE_PRESETS: { label: string; dimensionsCm: DimensionsCm }[] = [
+// Height × width (cm), art industry convention.
+// Every size uses the artwork's own image. A size whose shape differs from
+// that image is center-cropped into the centimetre box.
+const ARTWORK_SIZE_PRESETS: {
+  label: string;
+  dimensionsCm: DimensionsCm;
+}[] = [
   { label: "40×48", dimensionsCm: { widthCm: 48, heightCm: 40 } },
   { label: "80×96", dimensionsCm: { widthCm: 96, heightCm: 80 } },
   { label: "80×100", dimensionsCm: { widthCm: 100, heightCm: 80 } },
   { label: "100×120", dimensionsCm: { widthCm: 120, heightCm: 100 } },
+  { label: "120×80", dimensionsCm: { widthCm: 80, heightCm: 120 } },
   { label: "120×150", dimensionsCm: { widthCm: 150, heightCm: 120 } },
   { label: "325×263", dimensionsCm: { widthCm: 263, heightCm: 325 } },
   { label: "400×300", dimensionsCm: { widthCm: 300, heightCm: 400 } },
@@ -32,6 +40,7 @@ const ARTWORK_SIZE_PRESETS: { label: string; dimensionsCm: DimensionsCm }[] = [
   { label: "400×500", dimensionsCm: { widthCm: 500, heightCm: 400 } },
   { label: "300×400", dimensionsCm: { widthCm: 400, heightCm: 300 } },
   { label: "200×300", dimensionsCm: { widthCm: 300, heightCm: 200 } },
+  { label: "900×400", dimensionsCm: { widthCm: 400, heightCm: 900 } },
 ];
 
 interface WallColorPreset {
@@ -82,10 +91,31 @@ const FRAME_OPTIONS: {
 
 const FRAME_PREVIEW_BOX_SIZE = 80;
 
-const CHAIR_OPTIONS: { id: string; label: string; src?: string }[] = [
-  ...CHAIRS.map(({ id, label, src }) => ({ id, label, src })),
+const CHAIR_OPTIONS: {
+  id: string;
+  label: string;
+  src?: string;
+  crop?: ChairCrop;
+}[] = [
+  ...CHAIRS.map(({ id, label, src, crop }) => ({ id, label, src, crop })),
   { id: NO_CHAIR_ID, label: "No chair" },
 ];
+
+const CHAIR_IMAGE_SIZE = 1024;
+/** Share of the square button the chair fills. The button itself stays the same size. */
+const CHAIR_THUMBNAIL_SCALE = 0.7;
+
+/** Fit the opaque chair inside the square button without stretching it. */
+function chairThumbnailStyle(crop: ChairCrop): CSSProperties {
+  const side = Math.max(crop.w, crop.h);
+  const scale = CHAIR_THUMBNAIL_SCALE;
+  return {
+    width: `${(CHAIR_IMAGE_SIZE / side) * scale * 100}%`,
+    height: `${(CHAIR_IMAGE_SIZE / side) * scale * 100}%`,
+    left: `${(0.5 - (scale * (crop.x + crop.w / 2)) / side) * 100}%`,
+    top: `${(0.5 - (scale * (crop.y + crop.h / 2)) / side) * 100}%`,
+  };
+}
 
 const ARTWORK_DETAILS = {
   id: "1",
@@ -132,11 +162,12 @@ const ArtworkDetail5 = ({ className }: ArtworkDetail5Props) => {
     [],
   );
 
-  const inSituDimensionsCm =
+  const selectedSizePreset =
     selectedSizeKey === "product"
-      ? dimensionsCm
-      : ARTWORK_SIZE_PRESETS.find((p) => p.label === selectedSizeKey)
-          ?.dimensionsCm ?? dimensionsCm;
+      ? null
+      : ARTWORK_SIZE_PRESETS.find((p) => p.label === selectedSizeKey) ?? null;
+
+  const inSituDimensionsCm = selectedSizePreset?.dimensionsCm ?? dimensionsCm;
 
   const inSituWallColors =
     selectedWallPresetId === "custom"
@@ -196,14 +227,18 @@ const ArtworkDetail5 = ({ className }: ArtworkDetail5Props) => {
                     Inquire about this artwork
                   </Button>
 
-                  <Button
-                    variant="iconBtn"
-                    size="sm"
-                    onClick={() => setInSituOpen(true)}
-                  >
-                    <Eye className="size-5" strokeWidth={1} />
-                    View in situ
-                  </Button>
+                  {isInSituAvailable(inSituDimensionsCm) ? (
+                    <Button
+                      variant="iconBtn"
+                      size="sm"
+                      onClick={() => setInSituOpen(true)}
+                    >
+                      <Eye className="size-5" strokeWidth={1} />
+                      View in situ
+                    </Button>
+                  ) : (
+                    <InSituUnavailableNotice />
+                  )}
 
                 </div>
               </div>
@@ -396,14 +431,18 @@ const ArtworkDetail5 = ({ className }: ArtworkDetail5Props) => {
                     {option.id === "none" ? (
                       <Ban className="h-5 w-5 shrink-0 text-gray-400" />
                     ) : (
-                      option.src && (
-                        <Image
-                          src={option.src}
-                          alt=""
-                          className="h-full w-full object-contain"
-                          width={40}
-                          height={40}
-                        />
+                      option.src && option.crop && (
+                        <span className="relative block size-full overflow-hidden">
+                          <Image
+                            src={option.src}
+                            alt=""
+                            width={CHAIR_IMAGE_SIZE}
+                            height={CHAIR_IMAGE_SIZE}
+                            unoptimized
+                            className="absolute max-w-none"
+                            style={chairThumbnailStyle(option.crop)}
+                          />
+                        </span>
                       )
                     )}
                   </button>
