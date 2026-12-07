@@ -1,12 +1,18 @@
 "use client";
 
 import { useEffect } from "react";
+import type { RefObject } from "react";
 
-export function useResizeRender(render: () => void) {
+export function useResizeRender(
+  canvasRef: RefObject<HTMLCanvasElement | null>,
+  render: () => void,
+) {
   useEffect(() => {
-    render();
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
     let rafId: number | null = null;
-    const onResize = () => {
+    const schedule = () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(() => {
         render();
@@ -14,10 +20,12 @@ export function useResizeRender(render: () => void) {
       });
     };
 
-    window.addEventListener("resize", onResize);
+    schedule();
+    const observer = new ResizeObserver(schedule);
+    observer.observe(canvas);
     return () => {
-      window.removeEventListener("resize", onResize);
+      observer.disconnect();
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
-  }, [render]);
+  }, [canvasRef, render]);
 }

@@ -1,6 +1,7 @@
 import type { DimensionsCm } from "@/lib/utils";
+import type { ChairCrop } from "./in-situ-chairs";
 import {
-  WORLD,
+  CM_TO_WORLD,
   SEAM_Y,
   WALL_COLORS,
   FLOOR_COLORS,
@@ -11,11 +12,15 @@ import {
   type FloorTextureId,
   type FrameStyleId,
 } from "./in-situ-constants";
+import type { WorldRect } from "./in-situ-layout";
+
+const ASPECT_MISMATCH_WARN = 0.03;
 
 export function drawBackground(
   ctx: CanvasRenderingContext2D,
   noiseCanvas: HTMLCanvasElement,
-  pad: number = 800,
+  visible: WorldRect,
+  artCx: number,
   seamY: number = SEAM_Y,
   wallColors?: WallColors | null,
   floorColors?: FloorColors | null,
@@ -25,14 +30,13 @@ export function drawBackground(
   const wall = wallColors ?? WALL_COLORS;
   const floor = floorColors ?? FLOOR_COLORS;
 
-  const PAD = pad;
-  const L = -PAD;
-  const R = WORLD.w + PAD;
-  const T = -PAD;
-  const B = WORLD.h + PAD;
-  const W = R - L;
-  const wallH = seamY - T;
-  const floorH = B - seamY;
+  const L = visible.x;
+  const R = visible.x + visible.w;
+  const T = visible.y;
+  const B = visible.y + visible.h;
+  const W = Math.max(0, R - L);
+  const wallH = Math.max(0, seamY - T);
+  const floorH = Math.max(0, B - seamY);
 
   const wallGrad = ctx.createLinearGradient(0, T, 0, seamY);
   wallGrad.addColorStop(0, wall.top);
@@ -41,7 +45,8 @@ export function drawBackground(
   ctx.fillStyle = wallGrad;
   ctx.fillRect(L, T, W, wallH);
 
-  const hasPatternFloor = floorTexture !== "none" && !!floorPatternCanvas;
+  const hasPatternFloor =
+    floorTexture !== "none" && !!floorPatternCanvas && floorH >= 1 && W > 0;
   if (hasPatternFloor) {
     const pat = ctx.createPattern(floorPatternCanvas, "repeat");
     if (pat) {
@@ -124,8 +129,8 @@ export function drawBackground(
 
   ctx.save();
   const bounceGrad = ctx.createRadialGradient(
-    WORLD.w / 2, seamY, 0,
-    WORLD.w / 2, seamY + 200, WORLD.w * 0.6,
+    artCx, seamY, 0,
+    artCx, seamY + 200, Math.max(W, 1) * 0.6,
   );
   bounceGrad.addColorStop(0, "rgba(255,255,255,0.06)");
   bounceGrad.addColorStop(1, "rgba(255,255,255,0)");
@@ -152,26 +157,10 @@ export function drawArtworkFromAnchors(
   const boxX = art.cx - art.w / 2;
   const boxY = seamY - art.bottomGap - art.h;
 
-  let drawW = art.w;
-  let drawH = art.h;
-  let drawX = boxX;
-  let drawY = boxY;
-
-  if (artImage) {
-    const imgAspect = artImage.naturalWidth / artImage.naturalHeight;
-    const boxAspect = art.w / art.h;
-    if (imgAspect > boxAspect) {
-      drawW = art.w;
-      drawH = art.w / imgAspect;
-      drawX = boxX;
-      drawY = boxY + (art.h - drawH);
-    } else {
-      drawH = art.h;
-      drawW = art.h * imgAspect;
-      drawX = boxX + (art.w - drawW) / 2;
-      drawY = boxY;
-    }
-  }
+  const drawW = art.w;
+  const drawH = art.h;
+  const drawX = boxX;
+  const drawY = boxY;
 
   if (frameStyle !== "none" && frameWidthWorld > 0) {
     const fw = frameWidthWorld;
@@ -354,7 +343,23 @@ export function drawArtworkFromAnchors(
       ctx.restore();
     }
 
-    ctx.drawImage(artImage, drawX, drawY, drawW, drawH);
+    const source = coverSourceRect(
+      artImage.naturalWidth,
+      artImage.naturalHeight,
+      drawW,
+      drawH,
+    );
+    ctx.drawImage(
+      artImage,
+      source.sx,
+      source.sy,
+      source.sw,
+      source.sh,
+      drawX,
+      drawY,
+      drawW,
+      drawH,
+    );
 
     if (frameStyle !== "none") {
       const edge = Math.max(4, Math.min(18, Math.min(drawW, drawH) * 0.06));
@@ -404,34 +409,62 @@ export function drawArtworkFromAnchors(
   }
 }
 
+const warnedAspectMismatches = new Set<string>();
+
+function coverSourceRect(
+  imgW: number,
+  imgH: number,
+  boxW: number,
+  boxH: number,
+): { sx: number; sy: number; sw: number; sh: number } {
+  if (imgW <= 0 || imgH <= 0 || boxW <= 0 || boxH <= 0) {
+    return { sx: 0, sy: 0, sw: Math.max(imgW, 0), sh: Math.max(imgH, 0) };
+  }
+  const imgAspect = imgW / imgH;
+  const boxAspect = boxW / boxH;
+  if (process.env.NODE_ENV === "development") {
+    const delta = Math.abs(imgAspect - boxAspect) / boxAspect;
+    const key = `${imgW}x${imgH}:${boxAspect.toFixed(3)}`;
+    if (delta > ASPECT_MISMATCH_WARN && !warnedAspectMismatches.has(key)) {
+      warnedAspectMismatches.add(key);
+      console.warn(
+        `In-situ artwork image aspect ${imgAspect.toFixed(3)} differs from the stated size aspect ${boxAspect.toFixed(3)} by more than 3%. The image is cropped to fill the stated centimetre box.`,
+      );
+    }
+  }
+  if (imgAspect > boxAspect) {
+    const sw = imgH * boxAspect;
+    return { sx: (imgW - sw) / 2, sy: 0, sw, sh: imgH };
+  }
+  const sh = imgW / boxAspect;
+  return { sx: 0, sy: (imgH - sh) / 2, sw: imgW, sh };
+}
+
 export function drawChairFromAnchors(
   ctx: CanvasRenderingContext2D,
   chair: ChairAnchors,
   seamY: number,
   chairImage: HTMLImageElement | null,
+  crop: ChairCrop | null,
 ) {
   const chairX = chair.cx - chair.w / 2;
   const chairBottomY = seamY + chair.floorOffset;
   const chairTopY = chairBottomY - chair.h;
 
-  if (chairImage) {
-    const imgAspect = chairImage.naturalWidth / chairImage.naturalHeight;
-    const boxAspect = chair.w / chair.h;
-
-    let drawW: number, drawH: number, drawX: number, drawY: number;
-    if (imgAspect > boxAspect) {
-      drawW = chair.w;
-      drawH = chair.w / imgAspect;
-      drawX = chairX;
-      drawY = chairBottomY - drawH;
-    } else {
-      drawH = chair.h;
-      drawW = chair.h * imgAspect;
-      drawX = chairX + (chair.w - drawW) / 2;
-      drawY = chairTopY;
-    }
-
-    ctx.drawImage(chairImage, drawX, drawY, drawW, drawH);
+  if (chairImage && crop && crop.w > 0 && crop.h > 0) {
+    ctx.drawImage(
+      chairImage,
+      crop.x,
+      crop.y,
+      crop.w,
+      crop.h,
+      chairX,
+      chairTopY,
+      chair.w,
+      chair.h,
+    );
+  } else if (chairImage) {
+    ctx.drawImage(chairImage, chairX, chairTopY, chair.w, chair.h);
   } else {
     ctx.save();
     ctx.fillStyle = "rgba(60,48,38,0.6)";
@@ -467,28 +500,30 @@ export function drawDebugOverlay(
   viewH: number,
   zoom: number,
   art: ArtworkAnchors,
-  chair: ChairAnchors,
+  chair: ChairAnchors | null,
   showDebug: boolean,
   dimensionsCm?: DimensionsCm | null,
-  artZoomFactor?: number,
   seamY: number = SEAM_Y,
 ) {
   if (!showDebug) return;
 
+  const artBottomCm = art.bottomGap / CM_TO_WORLD;
+  const artHeightCm = art.h / CM_TO_WORLD;
+  const artCenterCm = artBottomCm + artHeightCm / 2;
   const lines = [
     `Viewport: ${Math.round(viewW)} × ${Math.round(viewH)} CSS px`,
     `zoom: ${zoom.toFixed(4)}`,
-    `WORLD: ${WORLD.w} × ${WORLD.h}`,
     `seamY: ${seamY}`,
     ...(dimensionsCm
-      ? [
-          `Dimensions: ${dimensionsCm.heightCm} × ${dimensionsCm.widthCm} cm (H×W)`,
-          `Art zoom factor: ${artZoomFactor?.toFixed(3) ?? "1"}`,
-        ]
+      ? [`Dimensions: ${dimensionsCm.heightCm} × ${dimensionsCm.widthCm} cm (H×W)`]
       : []),
-    `Art: ${art.w.toFixed(0)}×${art.h.toFixed(0)} px  bottomGap: ${art.bottomGap}`,
-    `Chair floorOffset: ${chair.floorOffset}  (feet at y=${seamY + chair.floorOffset})`,
-    `DPR: ${window.devicePixelRatio}`,
+    `Art centre: ${artCenterCm.toFixed(1)} cm above floor`,
+    `Art bottom gap: ${artBottomCm.toFixed(1)} cm`,
+    `Art: ${artHeightCm.toFixed(1)} × ${(art.w / CM_TO_WORLD).toFixed(1)} cm (H×W)`,
+    chair
+      ? `Chair height: ${(chair.h / CM_TO_WORLD).toFixed(1)} cm  floor offset: ${(chair.floorOffset / CM_TO_WORLD).toFixed(1)} cm`
+      : "Chair: hidden",
+    `DPR: ${Math.min(window.devicePixelRatio || 1, 2)}`,
   ];
 
   ctx.save();
@@ -497,7 +532,7 @@ export function drawDebugOverlay(
 
   const padding = 10;
   const lineH = 17;
-  const boxW = 380;
+  const boxW = 460;
   const boxH = lines.length * lineH + padding * 2;
 
   ctx.fillStyle = "rgba(0,0,0,0.6)";

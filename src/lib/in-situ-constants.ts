@@ -15,9 +15,8 @@ export const FLOOR_COLORS = {
 
 // Default image paths for the artwork and chair
 export const DEFAULT_ARTWORK_SRC = "/assets/images/testArtwork.webp";
-export const DEFAULT_CHAIR_SRC = "/assets/images/chair2.png";
 
-// Anchor points for the artwork and chair
+// Anchor points for the artwork and chair, in world units
 export interface ArtworkAnchors {
   cx: number;
   w: number;
@@ -32,36 +31,45 @@ export interface ChairAnchors {
   floorOffset: number;
 }
 
-export const DEFAULT_ART: ArtworkAnchors = {
-  cx: WORLD.w * 0.5,
-  w: 414,
-  h: 345,
-  bottomGap: 280,
-};
-
-export const DEFAULT_CHAIR: ChairAnchors = {
-  cx: WORLD.w * 0.5 + 414 / 2 + 200,
-  w: 460,
-  h: 430,
-  floorOffset: 100,
-};
-
 export const REF_ART_CM = { w: 96, h: 80 } as const;
 export const REF_ART_WORLD = { w: 414, h: 345 } as const;
-export const REF_LONG_EDGE_CM = Math.max(REF_ART_CM.w, REF_ART_CM.h);
-export const CHAIR_GAP_RIGHT_OF_ART = 200;
-
-export const ART_ZOOM_FACTOR_MIN = 0.32;
-export const ART_ZOOM_FACTOR_MAX = 1.12;
-
-export const BOTTOM_GAP_REF = 280;
-export const BOTTOM_GAP_MIN = 100;
-export const BOTTOM_GAP_SMALL_ART = 190;
-export const BOTTOM_GAP_HEIGHT_FACTOR = 0.6;
-export const W_DESKTOP = 1400;
-export const MOBILE_ART_WIDTH_RATIO = 0.9;
-export const FRAME_WIDTH_DEFAULT_CM = 2;
 export const CM_TO_WORLD = REF_ART_WORLD.w / REF_ART_CM.w;
+
+/** Gallery hang: centre of the painting, measured up from the floor. */
+export const ART_CENTER_HEIGHT_CM = 145;
+/** Large works sit this far above the floor instead of forcing a 145 cm centre. */
+export const MIN_ART_FLOOR_GAP_CM = 30;
+/** Clear space between the outer frame edge and the chair. */
+export const CHAIR_GAP_FROM_ART_CM = 25;
+/** How far the chair feet sit in front of the wall, on the floor plane. */
+export const CHAIR_FLOOR_OFFSET_CM = 12;
+/** Empty wall beside the frame and chair on wide screens. */
+export const SCENE_SIDE_MARGIN_CM = 48;
+/**
+ * On narrow screens the outer chair (or frame) sits this far from the viewport
+ * edge, instead of keeping the full centimetre margin.
+ */
+export const SCENE_EDGE_GUTTER_PX = 16;
+/** Viewports this wide or narrower use only the screen-edge gutter. */
+export const SCENE_TIGHT_WIDTH_PX = 640;
+/** Viewports this wide or wider keep the full centimetre side margin. */
+export const SCENE_COMFORT_WIDTH_PX = 1200;
+/** Wall visible above the top of the frame. */
+export const SCENE_HEADROOM_CM = 40;
+/** Floor visible below the wall line. */
+export const SCENE_FLOOR_VISIBLE_CM = 50;
+
+export const FRAME_WIDTH_DEFAULT_CM = 2;
+export const MAX_DEVICE_PIXEL_RATIO = 2;
+
+/** In situ is withheld when the artwork is taller or wider than this. 8 m. */
+export const MAX_ART_HEIGHT_CM = 800;
+export const MAX_ART_WIDTH_CM = 800;
+
+export const DEFAULT_DIMENSIONS_CM = {
+  widthCm: REF_ART_CM.w,
+  heightCm: REF_ART_CM.h,
+} as const;
 
 export interface WallColors {
   top: string;

@@ -1,25 +1,30 @@
 "use client";
 
 import { useEffect } from "react";
+import type { RefObject } from "react";
 import { loadImage } from "@/lib/in-situ-utils";
-import { DEFAULT_CHAIR_SRC } from "@/lib/in-situ-constants";
+import { getChairById } from "@/lib/in-situ-chairs";
 
 export function useChairImage(
-  showChair: boolean,
-  chairImageSrc: string | undefined,
-  chairImageRef: React.MutableRefObject<HTMLImageElement | null>,
+  chairId: string | null | undefined,
+  chairImageRef: RefObject<HTMLImageElement | null>,
   onLoaded: () => void,
 ) {
   useEffect(() => {
-    if (!showChair) {
+    let cancelled = false;
+    const chair = getChairById(chairId);
+    if (!chair) {
       chairImageRef.current = null;
       onLoaded();
       return;
     }
-    const src = chairImageSrc ?? DEFAULT_CHAIR_SRC;
-    loadImage(src).then((img) => {
+    loadImage(chair.src).then((img) => {
+      if (cancelled) return;
       chairImageRef.current = img;
       onLoaded();
     });
-  }, [showChair, chairImageSrc, chairImageRef, onLoaded]);
+    return () => {
+      cancelled = true;
+    };
+  }, [chairId, chairImageRef, onLoaded]);
 }
